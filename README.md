@@ -44,10 +44,15 @@ With no Razorpay keys set, a **fake Pay button** is used so you can try the whol
 ## Files
 
 ```
-server.js   start-up, config          app.js    all routes and rules
-db.js       SQLite tables + sample menu    app.test.js  tests
-public/     the four pages (plain HTML/JS, no build step)
+backend/
+  server.js     start-up, config
+  app.js        all routes and rules
+  db.js         SQLite tables + sample menu
+  app.test.js   tests
+frontend/       the four pages (plain HTML/JS, no build step)
 ```
+
+Run all `npm` commands from the project root. One server serves both the API and the pages.
 
 ## Known limits (deliberate, for the pilot)
 - **Refunds are manual** (Razorpay dashboard). Cancelling an order in the kitchen screen reminds staff.

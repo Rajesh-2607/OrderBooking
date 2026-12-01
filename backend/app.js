@@ -308,7 +308,7 @@ export function createApp(db, cfg) {
   app.locals.timer.unref();
 
   app.get('/health', (req, res) => res.json({ ok: true }));
-  app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+  app.use(express.static(path.join(__dirname, '..', 'frontend'), { extensions: ['html'] }));
 
   return app;
 }
