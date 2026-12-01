@@ -1,0 +1,48 @@
+Subject: Proposal: pilot of interval snack ordering by QR code (no extra staff needed)
+
+Dear [Manager's name],
+
+I'm [Your name], and I'd like to propose a small pilot at [Theatre name]. It would let your customers skip the interval queue at the snack counter.
+
+HOW IT WORKS FOR YOUR CUSTOMERS
+1. They scan a QR code on their seat, the screen or the poster.
+2. The menu opens in their phone browser. No app is needed.
+3. They choose snacks, enter a mobile number and pay by UPI.
+4. They get a short order code, such as 014, and the phone shows live status: Preparing, then Ready.
+5. When it's ready, they show the code at the counter and collect their order.
+
+HOW IT WORKS FOR YOUR STAFF
+- Kitchen screen: paid orders only, with total counts per item (for example "12 popcorn, 8 Pepsi") and one-tap Start preparing and Mark ready.
+- Counter screen: large codes for orders that are ready. Staff tap a code after handing the order over.
+- Admin screen: mark an item sold out, change a price, or pause ordering.
+- Staff screens are protected by a PIN.
+
+WHY IT HELPS
+- Shorter interval queues, so customers miss less of the film.
+- Orders are paid before the kitchen sees them, so there are no unpaid or abandoned orders.
+- The kitchen can batch-prepare from the item totals.
+- Prices come from your menu, so customers can't alter them.
+- Your counter staff handle fewer cash and payment disputes.
+
+WHAT I'D SUGGEST FOR A PILOT
+- Run it for [1-2 weeks] on [one screen / selected shows].
+- Pickup at the counter only. There's no seat delivery, so no extra staff are needed.
+- You keep your existing menu and prices. I'll set up the menu for you.
+- We review the results together, including queue time, order volume and any problems, before deciding on anything further.
+
+WHERE THINGS STAND
+The working system is built and tested. I've attached a 68-second video that shows the full flow (the video uses sample data and test payments). Before a live pilot, I'd connect it to a payment account so money goes to your business, and I'd test it on site with your staff.
+
+WHAT I'D NEED FROM YOU
+- Permission to run the pilot, and a contact person on your team.
+- Your menu and prices.
+- A place for the QR code poster, and a small screen or tablet each for the kitchen and counter.
+- Details of the payment account to settle into.
+
+I'm happy to give a 15-minute demo at the theatre or on a call, whichever suits you. Please let me know a convenient time.
+
+Thank you for your time.
+
+Warm regards,
+[Your name]
+[Phone number] | [Email]

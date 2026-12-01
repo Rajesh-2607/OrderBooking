@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="locked">
+<main class="wide medium">
+  <div class="page-head"><h1>Admin</h1></div>
+
+  <div class="card setting">
+    <div><b>Ordering</b> <span class="badge" id="ordState"></span><div class="dim" id="ordHint"></div></div>
+    <button class="switch" id="ordBtn" role="switch" aria-label="Accept orders"></button>
+  </div>
+
+  <h2 class="section-title">Menu <span class="dim">Switch off to mark sold out</span></h2>
+  <div class="card list" id="menu"></div>
+
+  <h2 class="section-title">Add an item</h2>
+  <form class="card form" id="addForm">
+    <div class="full"><label for="nName">Name</label><input id="nName" placeholder="e.g. Cheese Popcorn" required></div>
+    <div><label for="nCat">Category</label><input id="nCat" placeholder="Popcorn, Drinks, Snacks…" list="cats"><datalist id="cats"></datalist></div>
+    <div><label for="nPrice">Price (₹)</label><input id="nPrice" type="number" step="0.5" min="1" placeholder="0" required></div>
+    <div class="full"><div class="err" id="err" role="alert"></div><button class="block" type="submit">Add item</button></div>
+  </form>
+</main>
+<script type="module">
+import { $, el, api, rupees, icon, requireLogin } from '/staff.js';
+
+function toggle(label, on, onclick) {
+  const b = el('button', { className: 'switch', ariaLabel: label, onclick });
+  b.setAttribute('role', 'switch');
+  b.setAttribute('aria-checked', String(on));
+  return b;
+}
+
+async function refresh() {
+  const { orderingOpen, items } = await api('/api/admin/menu');
+  $('ordState').textContent = orderingOpen ? 'Open' : 'Closed';
+  $('ordState').className = 'badge ' + (orderingOpen ? 'ok' : 'bad');
+  $('ordHint').textContent = orderingOpen ? 'Customers can place orders.' : 'Customers can see the menu but cannot order.';
+  $('ordBtn').setAttribute('aria-checked', String(orderingOpen));
+  $('ordBtn').onclick = async () => { await api('/api/admin/ordering', 'PUT', { open: !orderingOpen }); refresh(); };
+
+  $('cats').replaceChildren(...[...new Set(items.map((i) => i.category))].map((c) => el('option', { value: c })));
+  $('menu').replaceChildren(...items.map((it) => el('div', { className: 'menu-row' + (it.is_available ? '' : ' off') },
+    el('div', { className: 'thumb', textContent: icon(it), ariaHidden: 'true' }),
+    el('div', { className: 'info' }, el('b', { textContent: it.name }), el('div', { className: 'dim', textContent: it.category + (it.is_available ? '' : ' · Sold out') })),
+    el('span', { className: 'price', textContent: rupees(it.price) }),
+    el('button', { className: 'ghost', textContent: 'Edit price', onclick: async () => {
+      const v = prompt(`New price for ${it.name} (₹)`, it.price / 100);
+      if (v) try { await api(`/api/admin/menu/${it.id}`, 'PATCH', { price: v }); } catch (e) { alert(e.message); }
+      refresh();
+    } }),
+    toggle(`${it.name} in stock`, Boolean(it.is_available), async () => {
+      await api(`/api/admin/menu/${it.id}`, 'PATCH', { is_available: !it.is_available }); refresh();
+    })
+  )));
+}
+
+$('addForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('err').textContent = '';
+  try {
+    await api('/api/admin/menu', 'POST', { name: $('nName').value, category: $('nCat').value, price: $('nPrice').value });
+    $('nName').value = $('nPrice').value = '';
+    refresh();
+  } catch (e) { $('err').textContent = e.message; }
+};
+
+requireLogin(refresh);
+</script>
+</body>
+</html>
