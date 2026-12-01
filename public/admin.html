@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <h1>⚙ Admin</h1>
+  <div class="row"><span>Ordering is <b id="ordState"></b></span><button id="ordBtn"></button></div>
+
+  <h2>Menu</h2>
+  <div id="menu"></div>
+
+  <h2>Add item</h2>
+  <div class="row" style="flex-direction:column;align-items:stretch">
+    <input id="nName" placeholder="Name">
+    <input id="nCat" placeholder="Category (Popcorn, Drinks, Snacks…)">
+    <input id="nPrice" type="number" step="0.5" min="1" placeholder="Price in ₹">
+    <div class="err" id="err"></div>
+    <button id="add">Add</button>
+  </div>
+</main>
+<script type="module">
+import { $, el, api, rupees, requireLogin } from '/staff.js';
+
+async function refresh() {
+  const { orderingOpen, items } = await api('/api/admin/menu');
+  $('ordState').textContent = orderingOpen ? 'OPEN' : 'CLOSED';
+  $('ordBtn').textContent = orderingOpen ? 'Close ordering' : 'Open ordering';
+  $('ordBtn').className = orderingOpen ? 'bad' : 'ok';
+  $('ordBtn').onclick = async () => { await api('/api/admin/ordering', 'PUT', { open: !orderingOpen }); refresh(); };
+
+  $('menu').replaceChildren(...items.map((it) => el('div', { className: 'row' + (it.is_available ? '' : ' off') },
+    el('div', {}, el('div', { textContent: it.name }), el('div', { className: 'dim', textContent: it.category })),
+    el('div', { className: 'qty' },
+      el('span', { className: 'price', textContent: rupees(it.price) }),
+      el('button', { className: 'ghost', textContent: 'Price', onclick: async () => {
+        const v = prompt(`New price for ${it.name} (₹)`, it.price / 100);
+        if (v) try { await api(`/api/admin/menu/${it.id}`, 'PATCH', { price: v }); } catch (e) { alert(e.message); }
+        refresh();
+      } }),
+      el('button', { className: it.is_available ? 'ghost' : 'ok', textContent: it.is_available ? 'Sold out' : 'Back in stock', onclick: async () => {
+        await api(`/api/admin/menu/${it.id}`, 'PATCH', { is_available: !it.is_available }); refresh();
+      } })
+    )
+  )));
+}
+
+$('add').onclick = async () => {
+  $('err').textContent = '';
+  try {
+    await api('/api/admin/menu', 'POST', { name: $('nName').value, category: $('nCat').value, price: $('nPrice').value });
+    $('nName').value = $('nPrice').value = '';
+    refresh();
+  } catch (e) { $('err').textContent = e.message; }
+};
+
+requireLogin(refresh);
+</script>
+</body>
+</html>

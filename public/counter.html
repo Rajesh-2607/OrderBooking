@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wide">
+  <h1 class="center">✅ Ready to collect</h1>
+  <p class="dim center">Tap a code once the customer has taken their order.</p>
+  <div class="tokens" id="tokens"></div>
+  <p class="center dim hidden" id="none">Nothing ready yet.</p>
+</main>
+<script type="module">
+import { $, el, api, requireLogin } from '/staff.js';
+
+async function refresh() {
+  try {
+    const { orders } = await api('/api/staff/orders');
+    const ready = orders.filter((o) => o.status === 'READY');
+    $('none').classList.toggle('hidden', ready.length > 0);
+    $('tokens').replaceChildren(...ready.map((o) => el('button', {
+      className: 'ok', textContent: o.code, title: o.items.map((i) => `${i.quantity} × ${i.name}`).join(', '),
+      onclick: async () => {
+        if (!confirm(`Order ${o.code}:\n` + o.items.map((i) => `${i.quantity} × ${i.name}`).join('\n') + '\n\nHand over?')) return;
+        try { await api(`/api/staff/orders/${o.id}/status`, 'PATCH', { status: 'COLLECTED' }); } catch (e) { alert(e.message); }
+        refresh();
+      },
+    })));
+  } catch {}
+}
+requireLogin(() => { refresh(); setInterval(refresh, 3000); });
+</script>
+</body>
+</html>

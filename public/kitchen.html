@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wide">
+  <h1>👨‍🍳 Kitchen</h1>
+  <h2>To make (all open orders)</h2>
+  <div class="totals" id="totals"></div>
+  <h2>Orders</h2>
+  <div class="cols" id="orders"></div>
+</main>
+<script type="module">
+import { $, el, api, requireLogin } from '/staff.js';
+
+async function refresh() {
+  try {
+    const { orders, totals } = await api('/api/staff/orders');
+    $('totals').replaceChildren(
+      ...Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([n, q]) => el('span', { textContent: `${n} ×${q}` }))
+    );
+    const open = orders.filter((o) => o.status !== 'READY');
+    $('orders').replaceChildren(...open.map(card));
+    if (!open.length) $('orders').append(el('p', { className: 'dim', textContent: 'No open orders.' }));
+  } catch {}
+}
+
+function card(o) {
+  const c = el('div', { className: 'card' }, el('div', { className: 'code', textContent: o.code }));
+  c.append(el('div', { className: 'dim', textContent: `${o.status} · ${o.phone}` }));
+  c.append(el('ul', {}, ...o.items.map((i) => el('li', { textContent: `${i.quantity} × ${i.name}` }))));
+  const act = async (status) => { try { await api(`/api/staff/orders/${o.id}/status`, 'PATCH', { status }); } catch (e) { alert(e.message); } refresh(); };
+  if (o.status === 'PAID') c.append(el('button', { textContent: 'Start preparing', onclick: () => act('PREPARING') }));
+  if (o.status === 'PREPARING') c.append(el('button', { className: 'ok', textContent: 'Mark READY', onclick: () => act('READY') }));
+  c.append(' ', el('button', { className: 'ghost', textContent: 'Cancel', onclick: () => confirm(`Cancel order ${o.code}? Refund it in the Razorpay dashboard.`) && act('CANCELLED') }));
+  return c;
+}
+
+requireLogin(() => { refresh(); setInterval(refresh, 3000); });
+</script>
+</body>
+</html>

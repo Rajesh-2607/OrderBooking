@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Snacks</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <!-- Menu view -->
+  <section id="menuView">
+    <h1>🍿 Order snacks from your seat's show</h1>
+    <div id="closed" class="err hidden">Ordering is closed right now.</div>
+    <div id="menu"></div>
+  </section>
+
+  <!-- Status view -->
+  <section id="statusView" class="hidden">
+    <h1>Your order</h1>
+    <div class="dim center">Your order code</div>
+    <div class="big" id="code">---</div>
+    <div class="steps" id="steps">
+      <span data-s="PAID">Paid</span><span data-s="PREPARING">Preparing</span><span data-s="READY">Ready</span><span data-s="COLLECTED">Collected</span>
+    </div>
+    <p class="center" id="statusText"></p>
+    <div id="orderItems"></div>
+    <p class="center"><button class="ghost" id="newOrder">Start a new order</button></p>
+  </section>
+</main>
+
+<div class="bar" id="cartBar"><div>
+  <input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile number (10 digits)" autocomplete="tel">
+  <div class="err" id="err"></div>
+  <button id="payBtn" style="width:100%" disabled>Pay</button>
+</div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const rupees = (p) => '₹' + (p / 100).toFixed(p % 100 ? 2 : 0);
+const cart = {};          // menuItemId -> qty
+let items = [];
+let orderingOpen = true;
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  for (const k of kids) e.append(k);
+  return e;
+}
+
+async function loadMenu() {
+  const r = await fetch('/api/menu');
+  const d = await r.json();
+  items = d.items;
+  orderingOpen = d.orderingOpen;
+  $('closed').classList.toggle('hidden', orderingOpen);
+  renderMenu();
+}
+
+function renderMenu() {
+  const box = $('menu');
+  box.replaceChildren();
+  let cat = null;
+  for (const it of items) {
+    if (it.category !== cat) { cat = it.category; box.append(el('h2', { textContent: cat })); }
+    const q = cart[it.id] || 0;
+    const row = el('div', { className: 'row' + (it.is_available ? '' : ' off') });
+    const info = el('div', {}, el('div', { textContent: it.name }), el('div', { className: 'price', textContent: it.is_available ? rupees(it.price) : 'Sold out' }));
+    const qty = el('div', { className: 'qty' });
+    if (it.is_available && orderingOpen) {
+      qty.append(
+        el('button', { className: 'ghost', textContent: '−', onclick: () => change(it.id, -1) }),
+        el('span', { textContent: q }),
+        el('button', { textContent: '+', onclick: () => change(it.id, 1) })
+      );
+    }
+    row.append(info, qty);
+    box.append(row);
+  }
+  updateBar();
+}
+
+function change(id, d) {
+  const n = Math.max(0, Math.min(10, (cart[id] || 0) + d));
+  if (n) cart[id] = n; else delete cart[id];
+  renderMenu();
+}
+
+function total() {
+  return items.reduce((s, it) => s + (cart[it.id] || 0) * it.price, 0);
+}
+function updateBar() {
+  const t = total();
+  $('payBtn').disabled = t === 0 || !orderingOpen;
+  $('payBtn').textContent = t ? `Pay ${rupees(t)}` : 'Add items to order';
+}
+
+$('payBtn').onclick = async () => {
+  const btn = $('payBtn');
+  $('err').textContent = '';
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: $('phone').value.trim(), items: Object.entries(cart).map(([id, qty]) => ({ id: +id, qty })) }),
+    });
+    const o = await r.json();
+    if (!r.ok) throw new Error(o.error || 'Something went wrong.');
+    localStorage.setItem('orderToken', o.token);
+    if (o.mock) {
+      await fetch(`/api/orders/${o.token}/mock-pay`, { method: 'POST' });
+      showStatus(o.token);
+    } else {
+      await openRazorpay(o);
+    }
+  } catch (e) {
+    $('err').textContent = e.message;
+    updateBar();
+  }
+};
+
+function openRazorpay(o) {
+  return new Promise((resolve, reject) => {
+    const go = () => {
+      const rzp = new Razorpay({
+        key: o.keyId, amount: o.amount, currency: o.currency, order_id: o.razorpayOrderId, name: 'Theatre Snacks',
+        prefill: { contact: $('phone').value.trim() },
+        handler: async (resp) => {
+          const v = await fetch('/api/payments/verify', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: o.token, ...resp }),
+          });
+          // Even if verify fails, the webhook may still confirm; status page will reflect it.
+          showStatus(o.token);
+          resolve();
+        },
+        modal: { ondismiss: () => reject(new Error('Payment cancelled.')) },
+      });
+      rzp.open();
+    };
+    if (window.Razorpay) return go();
+    const s = el('script', { src: 'https://checkout.razorpay.com/v1/checkout.js', onload: go, onerror: () => reject(new Error('Could not load payment page.')) });
+    document.head.append(s);
+  });
+}
+
+// ----- status -----
+let timer;
+const ORDER = ['PAID', 'PREPARING', 'READY', 'COLLECTED'];
+const TEXT = {
+  PENDING_PAYMENT: 'Waiting for payment…',
+  PAID: 'Payment received. The kitchen will start soon.',
+  PREPARING: 'Being prepared…',
+  READY: '✅ Ready! Show this code at the counter.',
+  COLLECTED: 'Enjoy your snacks! 🍿',
+  CANCELLED: 'This order was cancelled. Contact the counter for a refund.',
+  EXPIRED: 'Payment was not completed, so this order expired.',
+};
+
+function showStatus(token) {
+  $('menuView').classList.add('hidden');
+  $('cartBar').classList.add('hidden');
+  $('statusView').classList.remove('hidden');
+  clearInterval(timer);
+  const poll = async () => {
+    try {
+      const r = await fetch('/api/orders/' + token);
+      if (!r.ok) { localStorage.removeItem('orderToken'); return location.reload(); }
+      const o = await r.json();
+      $('code').textContent = o.code;
+      $('statusText').textContent = TEXT[o.status] || o.status;
+      const idx = ORDER.indexOf(o.status);
+      document.querySelectorAll('#steps span').forEach((s, i) => s.classList.toggle('on', i <= idx));
+      $('orderItems').replaceChildren(
+        ...o.items.map((i) => el('div', { className: 'row' }, el('span', { textContent: `${i.quantity} × ${i.name}` }), el('span', { className: 'price', textContent: rupees(i.quantity * i.unit_price) })))
+      );
+      if (['COLLECTED', 'CANCELLED', 'EXPIRED'].includes(o.status)) clearInterval(timer);
+    } catch { /* offline: keep last known state, try again */ }
+  };
+  poll();
+  timer = setInterval(poll, 3000);
+}
+
+$('newOrder').onclick = () => { localStorage.removeItem('orderToken'); location.reload(); };
+
+loadMenu();
+const saved = localStorage.getItem('orderToken');
+if (saved) showStatus(saved);
+</script>
+</body>
+</html>

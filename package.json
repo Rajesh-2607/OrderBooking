@@ -1,0 +1,15 @@
+{
+  "name": "theatre-scan-order",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --no-warnings --env-file-if-exists=.env server.js",
+    "dev": "node --no-warnings --watch --env-file-if-exists=.env server.js",
+    "test": "node --no-warnings --test"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
