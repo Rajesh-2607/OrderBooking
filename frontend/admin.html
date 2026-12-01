@@ -6,50 +6,62 @@
 <title>Admin</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-<main>
-  <h1>⚙ Admin</h1>
-  <div class="row"><span>Ordering is <b id="ordState"></b></span><button id="ordBtn"></button></div>
+<body class="locked">
+<main class="wide medium">
+  <div class="page-head"><h1>Admin</h1></div>
 
-  <h2>Menu</h2>
-  <div id="menu"></div>
-
-  <h2>Add item</h2>
-  <div class="row" style="flex-direction:column;align-items:stretch">
-    <input id="nName" placeholder="Name">
-    <input id="nCat" placeholder="Category (Popcorn, Drinks, Snacks…)">
-    <input id="nPrice" type="number" step="0.5" min="1" placeholder="Price in ₹">
-    <div class="err" id="err"></div>
-    <button id="add">Add</button>
+  <div class="card setting">
+    <div><b>Ordering</b> <span class="badge" id="ordState"></span><div class="dim" id="ordHint"></div></div>
+    <button class="switch" id="ordBtn" role="switch" aria-label="Accept orders"></button>
   </div>
+
+  <h2 class="section-title">Menu <span class="dim">Switch off to mark sold out</span></h2>
+  <div class="card list" id="menu"></div>
+
+  <h2 class="section-title">Add an item</h2>
+  <form class="card form" id="addForm">
+    <div class="full"><label for="nName">Name</label><input id="nName" placeholder="e.g. Cheese Popcorn" required></div>
+    <div><label for="nCat">Category</label><input id="nCat" placeholder="Popcorn, Drinks, Snacks…" list="cats"><datalist id="cats"></datalist></div>
+    <div><label for="nPrice">Price (₹)</label><input id="nPrice" type="number" step="0.5" min="1" placeholder="0" required></div>
+    <div class="full"><div class="err" id="err" role="alert"></div><button class="block" type="submit">Add item</button></div>
+  </form>
 </main>
 <script type="module">
-import { $, el, api, rupees, requireLogin } from '/staff.js';
+import { $, el, api, rupees, icon, requireLogin } from '/staff.js';
+
+function toggle(label, on, onclick) {
+  const b = el('button', { className: 'switch', ariaLabel: label, onclick });
+  b.setAttribute('role', 'switch');
+  b.setAttribute('aria-checked', String(on));
+  return b;
+}
 
 async function refresh() {
   const { orderingOpen, items } = await api('/api/admin/menu');
-  $('ordState').textContent = orderingOpen ? 'OPEN' : 'CLOSED';
-  $('ordBtn').textContent = orderingOpen ? 'Close ordering' : 'Open ordering';
-  $('ordBtn').className = orderingOpen ? 'bad' : 'ok';
+  $('ordState').textContent = orderingOpen ? 'Open' : 'Closed';
+  $('ordState').className = 'badge ' + (orderingOpen ? 'ok' : 'bad');
+  $('ordHint').textContent = orderingOpen ? 'Customers can place orders.' : 'Customers can see the menu but cannot order.';
+  $('ordBtn').setAttribute('aria-checked', String(orderingOpen));
   $('ordBtn').onclick = async () => { await api('/api/admin/ordering', 'PUT', { open: !orderingOpen }); refresh(); };
 
-  $('menu').replaceChildren(...items.map((it) => el('div', { className: 'row' + (it.is_available ? '' : ' off') },
-    el('div', {}, el('div', { textContent: it.name }), el('div', { className: 'dim', textContent: it.category })),
-    el('div', { className: 'qty' },
-      el('span', { className: 'price', textContent: rupees(it.price) }),
-      el('button', { className: 'ghost', textContent: 'Price', onclick: async () => {
-        const v = prompt(`New price for ${it.name} (₹)`, it.price / 100);
-        if (v) try { await api(`/api/admin/menu/${it.id}`, 'PATCH', { price: v }); } catch (e) { alert(e.message); }
-        refresh();
-      } }),
-      el('button', { className: it.is_available ? 'ghost' : 'ok', textContent: it.is_available ? 'Sold out' : 'Back in stock', onclick: async () => {
-        await api(`/api/admin/menu/${it.id}`, 'PATCH', { is_available: !it.is_available }); refresh();
-      } })
-    )
+  $('cats').replaceChildren(...[...new Set(items.map((i) => i.category))].map((c) => el('option', { value: c })));
+  $('menu').replaceChildren(...items.map((it) => el('div', { className: 'menu-row' + (it.is_available ? '' : ' off') },
+    el('div', { className: 'thumb', textContent: icon(it), ariaHidden: 'true' }),
+    el('div', { className: 'info' }, el('b', { textContent: it.name }), el('div', { className: 'dim', textContent: it.category + (it.is_available ? '' : ' · Sold out') })),
+    el('span', { className: 'price', textContent: rupees(it.price) }),
+    el('button', { className: 'ghost', textContent: 'Edit price', onclick: async () => {
+      const v = prompt(`New price for ${it.name} (₹)`, it.price / 100);
+      if (v) try { await api(`/api/admin/menu/${it.id}`, 'PATCH', { price: v }); } catch (e) { alert(e.message); }
+      refresh();
+    } }),
+    toggle(`${it.name} in stock`, Boolean(it.is_available), async () => {
+      await api(`/api/admin/menu/${it.id}`, 'PATCH', { is_available: !it.is_available }); refresh();
+    })
   )));
 }
 
-$('add').onclick = async () => {
+$('addForm').onsubmit = async (e) => {
+  e.preventDefault();
   $('err').textContent = '';
   try {
     await api('/api/admin/menu', 'POST', { name: $('nName').value, category: $('nCat').value, price: $('nPrice').value });

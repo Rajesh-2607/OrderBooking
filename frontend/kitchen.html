@@ -6,38 +6,50 @@
 <title>Kitchen</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="locked">
 <main class="wide">
-  <h1>👨‍🍳 Kitchen</h1>
-  <h2>To make (all open orders)</h2>
+  <div class="page-head"><h1>Kitchen</h1><span class="badge ok" id="count"></span></div>
+  <h2 class="section-title">To make now</h2>
   <div class="totals" id="totals"></div>
-  <h2>Orders</h2>
-  <div class="cols" id="orders"></div>
+  <div class="board">
+    <section><h2 class="section-title">New orders <span class="badge bad" id="nNew">0</span></h2><div class="cols" id="newCol"></div></section>
+    <section><h2 class="section-title">Preparing <span class="badge amber" id="nPrep">0</span></h2><div class="cols" id="prepCol"></div></section>
+  </div>
 </main>
 <script type="module">
-import { $, el, api, requireLogin } from '/staff.js';
+import { $, el, api, icon, requireLogin } from '/staff.js';
+
+const empty = (text) => el('p', { className: 'empty', textContent: text });
 
 async function refresh() {
   try {
     const { orders, totals } = await api('/api/staff/orders');
-    $('totals').replaceChildren(
-      ...Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([n, q]) => el('span', { textContent: `${n} ×${q}` }))
-    );
-    const open = orders.filter((o) => o.status !== 'READY');
-    $('orders').replaceChildren(...open.map(card));
-    if (!open.length) $('orders').append(el('p', { className: 'dim', textContent: 'No open orders.' }));
-  } catch {}
+    const tiles = Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([name, q]) =>
+      el('div', { className: 'card total-tile' }, el('b', { textContent: q }), el('span', { textContent: `${icon({ name })} ${name}` })));
+    $('totals').replaceChildren(...(tiles.length ? tiles : [empty('Nothing to make right now.')]));
+    for (const [status, col, num, text] of [['PAID', 'newCol', 'nNew', 'No new orders.'], ['PREPARING', 'prepCol', 'nPrep', 'Nothing being prepared.']]) {
+      const list = orders.filter((o) => o.status === status);
+      $(num).textContent = list.length;
+      $(col).replaceChildren(...(list.length ? list.map(card) : [empty(text)]));
+    }
+    $('count').textContent = `${orders.filter((o) => o.status === 'READY').length} waiting at counter`;
+  } catch { /* try again on the next tick */ }
 }
 
 function card(o) {
-  const c = el('div', { className: 'card' }, el('div', { className: 'code', textContent: o.code }));
-  c.append(el('div', { className: 'dim', textContent: `${o.status} · ${o.phone}` }));
-  c.append(el('ul', {}, ...o.items.map((i) => el('li', { textContent: `${i.quantity} × ${i.name}` }))));
+  const mins = Math.max(0, Math.floor((Date.now() - o.paid_at) / 60000));
   const act = async (status) => { try { await api(`/api/staff/orders/${o.id}/status`, 'PATCH', { status }); } catch (e) { alert(e.message); } refresh(); };
-  if (o.status === 'PAID') c.append(el('button', { textContent: 'Start preparing', onclick: () => act('PREPARING') }));
-  if (o.status === 'PREPARING') c.append(el('button', { className: 'ok', textContent: 'Mark READY', onclick: () => act('READY') }));
-  c.append(' ', el('button', { className: 'ghost', textContent: 'Cancel', onclick: () => confirm(`Cancel order ${o.code}? Refund it in the Razorpay dashboard.`) && act('CANCELLED') }));
-  return c;
+  const next = o.status === 'PAID'
+    ? el('button', { textContent: 'Start preparing', onclick: () => act('PREPARING') })
+    : el('button', { className: 'ok', textContent: 'Mark ready', onclick: () => act('READY') });
+  return el('article', { className: 'card ticket-card' + (o.status === 'PREPARING' ? ' prep' : '') },
+    el('div', { className: 'ticket-head' },
+      el('div', {}, el('div', { className: 'code', textContent: o.code }), el('div', { className: 'dim', textContent: o.phone })),
+      el('span', { className: 'badge' + (mins >= 8 ? ' bad' : mins >= 4 ? ' amber' : ''), textContent: mins ? `${mins} min ago` : 'Just now' })),
+    el('ul', {}, ...o.items.map((i) => el('li', {}, el('b', { textContent: `${i.quantity}×` }), el('span', { textContent: i.name })))),
+    el('div', { className: 'actions' }, next,
+      el('button', { className: 'danger', textContent: 'Cancel', onclick: () => confirm(`Cancel order ${o.code}? Refund it in the Razorpay dashboard.`) && act('CANCELLED') }))
+  );
 }
 
 requireLogin(() => { refresh(); setInterval(refresh, 3000); });
