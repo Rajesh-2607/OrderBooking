@@ -1,0 +1,18 @@
+# One-click deploy of the demo to Render (https://render.com): New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: scan-and-order-demo
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node --no-warnings backend/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Demo only: not "production", so the default staff PIN 1234 and the fake Pay button work.
+      # For a real pilot: set NODE_ENV=production, a real STAFF_PIN and Razorpay keys.
+      - key: NODE_ENV
+        value: development
+      - key: DB_FILE
+        value: /tmp/orders.db
