@@ -50,9 +50,24 @@ backend/
   db.js         SQLite tables + sample menu
   app.test.js   tests
 frontend/       the four pages (plain HTML/JS, no build step)
+  style.css     shared light theme
+  ui.js         small helpers shared by the pages (icons, price format)
+  staff.js      staff login and navigation, shared by the staff pages
+render.yaml     one-click deploy config for Render
 ```
 
 Run all `npm` commands from the project root. One server serves both the API and the pages.
+
+## Live demo
+https://scan-and-order-demo.onrender.com/ (sample menu, fake payments, staff PIN `1234`).
+It runs on Render's free plan, so the first visit after idle can take about a minute, and orders reset on restart.
+
+## Deploying
+`render.yaml` deploys the demo as is (Render: New → Blueprint → pick this repo). For a real pilot, change these settings:
+- `NODE_ENV=production` (turns on secure cookies and refuses the default PIN)
+- a real `STAFF_PIN`
+- the three `RAZORPAY_*` keys
+- a persistent disk and `DB_FILE` pointing at it, because the demo's database lives in `/tmp` and is lost on restart
 
 ## Known limits (deliberate, for the pilot)
 - **Refunds are manual** (Razorpay dashboard). Cancelling an order in the kitchen screen reminds staff.
